@@ -284,3 +284,93 @@ export async function fetchProductsFromSheet(csvUrl = DEFAULT_SHEET_CSV_URL) {
 
   return products;
 }
+
+export const BILL_SHEET_CSV_URL =
+  "https://docs.google.com/spreadsheets/d/1eIjuomwt045zhgARREejnvfi-uLjaMdNPmI12huI-aw/gviz/tq?tqx=out:csv";
+
+export const BILL_SHEET_FALLBACK_CSV_URL =
+  "https://docs.google.com/spreadsheets/d/1eIjuomwt045zhgARREejnvfi-uLjaMdNPmI12huI-aw/export?format=csv";
+
+export const BILL_SHEET_EDIT_URL =
+  "https://docs.google.com/spreadsheets/d/1eIjuomwt045zhgARREejnvfi-uLjaMdNPmI12huI-aw/edit?usp=sharing";
+
+/**
+ * Tải danh sách sản phẩm cho trang in bill (/in) từ Google Sheets
+ * Đọc các cột: STT, Tên, Giá
+ */
+export async function fetchBillProductsFromSheet(csvUrl = BILL_SHEET_CSV_URL) {
+  const buildNoCacheUrl = (url) => {
+    const separator = url.includes("?") ? "&" : "?";
+    return `${url}${separator}_t=${Date.now()}`;
+  };
+
+  let response;
+  try {
+    response = await fetch(buildNoCacheUrl(csvUrl), {
+      method: "GET",
+      cache: "no-store"
+    });
+    if (!response.ok && csvUrl !== BILL_SHEET_FALLBACK_CSV_URL) {
+      response = await fetch(buildNoCacheUrl(BILL_SHEET_FALLBACK_CSV_URL), {
+        method: "GET",
+        cache: "no-store"
+      });
+    }
+  } catch (err) {
+    if (csvUrl !== BILL_SHEET_FALLBACK_CSV_URL) {
+      response = await fetch(buildNoCacheUrl(BILL_SHEET_FALLBACK_CSV_URL), {
+        method: "GET",
+        cache: "no-store"
+      });
+    } else {
+      throw err;
+    }
+  }
+
+  if (!response || !response.ok) {
+    throw new Error(`Không thể tải danh sách sản phẩm từ Google Sheets (HTTP ${response?.status || "network"}).`);
+  }
+
+  const csvText = await response.text();
+  if (!csvText || !csvText.trim()) {
+    throw new Error("Trang tính Google Sheets đang trống.");
+  }
+
+  const rows = parseCSV(csvText);
+  if (rows.length < 2) {
+    throw new Error("Trang tính cần có ít nhất 1 dòng tiêu đề và 1 dòng sản phẩm.");
+  }
+
+  const headers = rows[0].map((h) => h.toLowerCase().trim());
+  const getColIdx = (aliases) => headers.findIndex((h) => aliases.some((a) => h.includes(a)));
+
+  const sttIdx = getColIdx(["stt", "id", "mã"]);
+  const nameIdx = getColIdx(["tên", "name", "sản phẩm", "món"]);
+  const priceIdx = getColIdx(["giá", "price", "đơn giá"]);
+
+  if (nameIdx === -1 || priceIdx === -1) {
+    throw new Error("Google Sheet cần có đủ cột 'Tên' và 'Giá'.");
+  }
+
+  const items = [];
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    const name = row[nameIdx] ? row[nameIdx].trim() : "";
+    const price = parsePrice(row[priceIdx]);
+    if (!name) continue;
+
+    const sttRaw = sttIdx !== -1 && row[sttIdx] ? row[sttIdx].trim() : String(i);
+    items.push({
+      id: `bill_item_${i}_${sttRaw}`,
+      stt: sttRaw,
+      name,
+      price
+    });
+  }
+
+  if (items.length === 0) {
+    throw new Error("Không tìm thấy sản phẩm hợp lệ nào trong Google Sheet.");
+  }
+
+  return items;
+}

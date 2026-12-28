@@ -9,6 +9,7 @@ import CheckoutModal from "./components/CheckoutModal";
 import PromiseSection from "./components/PromiseSection";
 import ContactSection from "./components/ContactSection";
 import SyncProductsPage from "./components/SyncProductsPage";
+import PrintBillPage from "./components/PrintBillPage";
 import { SHOP_CONFIG, formatMoney } from "./config/shopConfig";
 import PRODUCTS_DATA from "./data/products.json";
 import { sendOrderToGoogleSheet } from "./services/orderApi";
@@ -35,26 +36,25 @@ function normalizeProductsToSmallestVariant(items) {
   });
 }
 
+function resolveRoute() {
+  const normalizedPath = window.location.pathname.replace(/\/+$/, "").toLowerCase();
+  const search = window.location.search.toLowerCase();
+  if (normalizedPath === "/sync-banh" || search.includes("sync-banh")) {
+    return "sync";
+  }
+  if (normalizedPath === "/in" || new URLSearchParams(search).has("in")) {
+    return "print";
+  }
+  return "home";
+}
+
 export default function App() {
-  // Quản lý route hiển thị (trang chủ hoặc trang đồng bộ /sync-banh)
-  const [currentRoute, setCurrentRoute] = useState(() => {
-    const path = window.location.pathname;
-    const search = window.location.search;
-    if (path.includes("/sync-banh") || search.includes("sync-banh")) {
-      return "sync";
-    }
-    return "home";
-  });
+  // Quản lý route hiển thị (trang chủ, đồng bộ /sync-banh, in bill /in)
+  const [currentRoute, setCurrentRoute] = useState(resolveRoute);
 
   useEffect(() => {
     const handlePopState = () => {
-      const path = window.location.pathname;
-      const search = window.location.search;
-      if (path.includes("/sync-banh") || search.includes("sync-banh")) {
-        setCurrentRoute("sync");
-      } else {
-        setCurrentRoute("home");
-      }
+      setCurrentRoute(resolveRoute());
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -328,6 +328,11 @@ export default function App() {
         onProductsUpdated={(newProducts) => setProducts(newProducts)}
       />
     );
+  }
+
+  // Render trang in bill nhiệt 57mm nếu truy cập /in
+  if (currentRoute === "print") {
+    return <PrintBillPage onBackToHome={handleBackToHome} />;
   }
 
   return (
