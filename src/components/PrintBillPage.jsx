@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Printer,
   RefreshCw,
@@ -14,14 +14,17 @@ import {
   MapPin,
   Receipt,
   Trash2,
-  FileText
+  FileText,
+  CheckCircle2,
+  Loader2
 } from "lucide-react";
-import { SHOP_CONFIG } from "../config/shopConfig";
+import { SHOP_CONFIG, formatMoney } from "../config/shopConfig";
 import {
   fetchBillProductsFromSheet,
   BILL_SHEET_CSV_URL,
   BILL_SHEET_EDIT_URL
 } from "../services/sheetProductService";
+import { sendOrderToGoogleSheet } from "../services/orderApi";
 
 const BILL_PRODUCTS_CACHE_KEY = "bakery-bill-products-v1";
 
@@ -56,6 +59,15 @@ function formatDateTime(date = new Date()) {
   )}:${pad(date.getMinutes())}`;
 }
 
+function createEmptyCustomItem() {
+  return {
+    id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: "",
+    price: "",
+    qty: 1
+  };
+}
+
 export default function PrintBillPage({ onBackToHome }) {
   const [products, setProducts] = useState(() => {
     try {
@@ -72,8 +84,8 @@ export default function PrintBillPage({ onBackToHome }) {
 
   // Bản đồ số lượng theo product.id
   const [quantities, setQuantities] = useState({});
-  // Danh sách sản phẩm tự do (nhập tay tên, giá, số lượng)
-  const [customItems, setCustomItems] = useState([]);
+  // Danh sách sản phẩm phát sinh (mặc định có sẵn 1 dòng trống để dễ thao tác)
+  const [customItems, setCustomItems] = useState(() => [createEmptyCustomItem()]);
 
   // Thông tin người nhận & tùy chọn đơn
   const [customerName, setCustomerName] = useState("");
@@ -92,6 +104,12 @@ export default function PrintBillPage({ onBackToHome }) {
     };
   });
   const [printWarning, setPrintWarning] = useState("");
+  const [nameError, setNameError] = useState(false);
+  const customerNameInputRef = useRef(null);
+  const [autoSaveOrder, setAutoSaveOrder] = useState(true);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
+  const [lastSavedRecord, setLastSavedRecord] = useState(null);
 
   const loadProducts = async () => {
     setIsLoading(true);
@@ -194,15 +212,7 @@ export default function PrintBillPage({ onBackToHome }) {
 
   const handleAddCustomItem = () => {
     setPrintWarning("");
-    setCustomItems((prev) => [
-      ...prev,
-      {
-        id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: "",
-        price: "",
-        qty: 1
-      }
-    ]);
+    setCustomItems((prev) => [...prev, createEmptyCustomItem()]);
   };
 
   const handleUpdateCustomItem = (id, field, value) => {
@@ -234,18 +244,21 @@ export default function PrintBillPage({ onBackToHome }) {
   };
 
   const handleRemoveCustomItem = (id) => {
-    setCustomItems((prev) => prev.filter((item) => item.id !== id));
+    setCustomItems((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      return next.length > 0 ? next : [createEmptyCustomItem()];
+    });
   };
 
   const handleClearItems = () => {
     setQuantities({});
-    setCustomItems([]);
+    setCustomItems([createEmptyCustomItem()]);
     setPrintWarning("");
   };
 
   const handleResetAll = () => {
     setQuantities({});
-    setCustomItems([]);
+    setCustomItems([createEmptyCustomItem()]);
     setCustomerName("");
     setCustomerPhone("");
     setCustomerAddress("");
@@ -253,6 +266,9 @@ export default function PrintBillPage({ onBackToHome }) {
     setDiscount("");
     setNote("");
     setPrintWarning("");
+    setNameError(false);
+    setSaveStatus(null);
+    setLastSavedRecord(null);
     const now = new Date();
     setBillMeta({
       code: generateBillCode(now),
@@ -260,21 +276,109 @@ export default function PrintBillPage({ onBackToHome }) {
     });
   };
 
-  const handlePrint = () => {
+  const buildOrderFingerprint = () => {
+    return JSON.stringify({
+      items: selectedItems.map((i) => ({ n: i.name, p: i.price, q: i.qty })),
+      name: customerName.trim(),
+      phone: customerPhone.trim(),
+      address: customerAddress.trim(),
+      ship: parsedShipping,
+      discount: parsedDiscount,
+      note: note.trim()
+    });
+  };
+
+  const handlePrint = async () => {
     if (selectedItems.length === 0) {
       setPrintWarning("Vui lòng chọn ít nhất 1 sản phẩm trước khi in bill.");
       return;
     }
+    if (!customerName.trim()) {
+      setNameError(true);
+      setPrintWarning("Vui lòng nhập tên người nhận trước khi in bill.");
+      customerNameInputRef.current?.focus();
+      customerNameInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (isSavingOrder) return;
+
+    setNameError(false);
     setPrintWarning("");
     const now = new Date();
     setBillMeta((prev) => ({
       code: prev.code || generateBillCode(now),
       createdAt: formatDateTime(now)
     }));
-    // Đợi React cập nhật thời gian mới nhất trước khi mở hộp thoại in
+
+    if (autoSaveOrder) {
+      const fingerprint = buildOrderFingerprint();
+
+      if (lastSavedRecord && lastSavedRecord.fingerprint === fingerprint) {
+        setSaveStatus({
+          type: "info",
+          message: `Đơn ${lastSavedRecord.orderId} đã được lưu trước đó — mở in lại (không ghi trùng).`
+        });
+      } else {
+        setIsSavingOrder(true);
+        setSaveStatus(null);
+
+        const orderId = "IN-" + Math.floor(100000 + Math.random() * 900000);
+        const itemLines = selectedItems.map(
+          (item) => `${item.name} (x${item.qty}) - ${formatMoney(item.price * item.qty)}`
+        );
+        if (parsedShipping > 0) {
+          itemLines.push(`Phí ship: +${formatMoney(parsedShipping)}`);
+        }
+        if (parsedDiscount > 0) {
+          itemLines.push(`Giảm giá: -${formatMoney(parsedDiscount)}`);
+        }
+
+        const pad = (n) => String(n).padStart(2, "0");
+        const receiveDate = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+        const receiveTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const noteText = note.trim()
+          ? `[In bill /in] ${note.trim()}`
+          : "[In bill /in]";
+
+        const orderPayload = {
+          orderId,
+          customerName: customerName.trim() || "Khách lẻ (In bill)",
+          customerPhone: customerPhone.trim() || "Không có",
+          customerAddress: customerAddress.trim() || "Tại tiệm / Không ghi",
+          receiveDate,
+          receiveTime,
+          orderItems: itemLines.join("\n"),
+          totalPrice: formatMoney(grandTotal),
+          note: noteText
+        };
+
+        try {
+          const response = await sendOrderToGoogleSheet(
+            orderPayload,
+            SHOP_CONFIG.googleSheetUrl
+          );
+          setLastSavedRecord({ fingerprint, orderId });
+          setSaveStatus({
+            type: "success",
+            message: response.isDemo
+              ? `Đã ghi nhận đơn ${orderId} (chế độ Demo).`
+              : `Đã lưu đơn ${orderId} vào Google Sheets & Telegram.`
+          });
+        } catch (err) {
+          setSaveStatus({
+            type: "error",
+            message: `Chưa lưu được đơn lên Sheet (${err.message || "lỗi mạng"}), vẫn mở in bill.`
+          });
+        } finally {
+          setIsSavingOrder(false);
+        }
+      }
+    }
+
+    // Đợi React cập nhật UI trước khi mở hộp thoại in
     setTimeout(() => {
       window.print();
-    }, 60);
+    }, 80);
   };
 
   const hasCustomerInfo =
@@ -460,11 +564,11 @@ export default function PrintBillPage({ onBackToHome }) {
               </div>
             )}
 
-            {/* Sản phẩm tự do (nhập tay ngoài Sheet) */}
+            {/* Thêm sản phẩm phát sinh (nhập tay ngoài Sheet) */}
             <div className="bill-custom-section">
               <div className="bill-custom-header">
                 <div>
-                  <h3>Sản phẩm tự do</h3>
+                  <h3>Thêm sản phẩm phát sinh</h3>
                   <p className="bill-card-sub">
                     Nhập tên, đơn giá và số lượng cho món ngoài danh sách
                   </p>
@@ -571,15 +675,27 @@ export default function PrintBillPage({ onBackToHome }) {
             <div className="bill-form-grid">
               <div className="bill-field">
                 <label htmlFor="bill-customer-name">
-                  <User size={14} /> Tên người nhận
+                  <User size={14} /> Tên người nhận <span className="bill-required">*</span>
                 </label>
                 <input
+                  ref={customerNameInputRef}
                   id="bill-customer-name"
                   type="text"
+                  required
+                  className={nameError ? "is-invalid" : ""}
                   placeholder="VD: Chị Lan"
                   value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
+                  onChange={(e) => {
+                    setCustomerName(e.target.value);
+                    if (nameError && e.target.value.trim()) {
+                      setNameError(false);
+                      setPrintWarning("");
+                    }
+                  }}
                 />
+                {nameError && (
+                  <span className="bill-field-error">Vui lòng nhập tên người nhận</span>
+                )}
               </div>
 
               <div className="bill-field">
@@ -669,13 +785,43 @@ export default function PrintBillPage({ onBackToHome }) {
               </div>
             )}
 
+            {saveStatus && (
+              <div className={`bill-alert ${saveStatus.type}`}>
+                {saveStatus.type === "error" ? (
+                  <AlertTriangle size={16} />
+                ) : (
+                  <CheckCircle2 size={16} />
+                )}
+                <span>{saveStatus.message}</span>
+              </div>
+            )}
+
+            <label className="bill-autosave-toggle">
+              <input
+                type="checkbox"
+                checked={autoSaveOrder}
+                onChange={(e) => setAutoSaveOrder(e.target.checked)}
+              />
+              <span>Tự động lưu đơn hàng khi in</span>
+            </label>
+
             <button
               type="button"
               className="primary-btn bill-print-btn"
               onClick={handlePrint}
+              disabled={isSavingOrder}
             >
-              <Printer size={18} />
-              <span>In Bill (57mm)</span>
+              {isSavingOrder ? (
+                <>
+                  <Loader2 size={18} className="spin" />
+                  <span>Đang lưu đơn...</span>
+                </>
+              ) : (
+                <>
+                  <Printer size={18} />
+                  <span>In Bill (57mm)</span>
+                </>
+              )}
             </button>
           </div>
 
