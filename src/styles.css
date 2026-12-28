@@ -3408,7 +3408,13 @@ a {
 .tb-summary {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  padding: 6px 0 12px;
+}
+
+.tb-solid-divider {
+  border-top: 1px solid #000000;
+  margin: 4px 0 2px;
 }
 
 .tb-summary-row {
@@ -3420,9 +3426,7 @@ a {
 .tb-grand-total {
   font-size: 13px;
   font-weight: 800;
-  margin-top: 3px;
-  padding-top: 3px;
-  border-top: 1px solid #000000;
+  margin-top: 2px;
 }
 
 .tb-note {

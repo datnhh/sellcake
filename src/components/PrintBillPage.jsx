@@ -941,13 +941,7 @@ export default function PrintBillPage({ onBackToHome }) {
                 </div>
               )}
 
-              <div className="tb-divider" />
-
               <div className="tb-summary">
-                <div className="tb-summary-row">
-                  <span>Tổng số lượng:</span>
-                  <span>{totalQty}</span>
-                </div>
                 {(parsedShipping > 0 || parsedDiscount > 0) && (
                   <div className="tb-summary-row">
                     <span>Tạm tính:</span>
@@ -966,6 +960,11 @@ export default function PrintBillPage({ onBackToHome }) {
                     <span>-{formatBillMoney(parsedDiscount)}</span>
                   </div>
                 )}
+                <div className="tb-solid-divider" />
+                <div className="tb-summary-row">
+                  <span>Tổng số lượng:</span>
+                  <span>{totalQty}</span>
+                </div>
                 <div className="tb-summary-row tb-grand-total">
                   <span>TỔNG CỘNG:</span>
                   <span>{formatBillMoney(grandTotal)}</span>
