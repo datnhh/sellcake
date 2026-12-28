@@ -3429,6 +3429,39 @@ a {
   font-size: 10.5px;
 }
 
+.tb-bank-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.tb-bank-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.tb-bank-info {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.tb-bank-holder {
+  font-size: 10px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.tb-bank-qr-img {
+  width: 30mm;
+  height: 30mm;
+  display: block;
+  object-fit: contain;
+  filter: grayscale(100%) contrast(140%);
+}
+
 .tb-footer {
   font-size: 10.5px;
   font-weight: 700;

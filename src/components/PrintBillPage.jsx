@@ -68,6 +68,13 @@ function createEmptyCustomItem() {
   };
 }
 
+// Kiểm tra định dạng SĐT Việt Nam (di động 10 số: 03/05/07/08/09, máy bàn 11 số: 02, hỗ trợ +84/84 và khoảng trắng/chấm/gạch)
+function isValidVietnamPhone(rawPhone) {
+  const cleaned = (rawPhone || "").replace(/[\s.-]/g, "");
+  if (!cleaned) return true; // Bỏ trống thì hợp lệ (trường tùy chọn)
+  return /^(0|\+?84)((3|5|7|8|9)\d{8}|2\d{9})$/.test(cleaned);
+}
+
 export default function PrintBillPage({ onBackToHome }) {
   const [products, setProducts] = useState(() => {
     try {
@@ -105,7 +112,9 @@ export default function PrintBillPage({ onBackToHome }) {
   });
   const [printWarning, setPrintWarning] = useState("");
   const [nameError, setNameError] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
   const customerNameInputRef = useRef(null);
+  const customerPhoneInputRef = useRef(null);
   const [autoSaveOrder, setAutoSaveOrder] = useState(true);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
@@ -267,6 +276,7 @@ export default function PrintBillPage({ onBackToHome }) {
     setNote("");
     setPrintWarning("");
     setNameError(false);
+    setPhoneError("");
     setSaveStatus(null);
     setLastSavedRecord(null);
     const now = new Date();
@@ -300,9 +310,18 @@ export default function PrintBillPage({ onBackToHome }) {
       customerNameInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
+    if (customerPhone.trim() && !isValidVietnamPhone(customerPhone)) {
+      const msg = "Số điện thoại chưa đúng định dạng VN (VD: 0909 123 456).";
+      setPhoneError(msg);
+      setPrintWarning(msg);
+      customerPhoneInputRef.current?.focus();
+      customerPhoneInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (isSavingOrder) return;
 
     setNameError(false);
+    setPhoneError("");
     setPrintWarning("");
     const now = new Date();
     setBillMeta((prev) => ({
@@ -703,12 +722,32 @@ export default function PrintBillPage({ onBackToHome }) {
                   <Phone size={14} /> Số điện thoại
                 </label>
                 <input
+                  ref={customerPhoneInputRef}
                   id="bill-customer-phone"
                   type="tel"
+                  className={phoneError ? "is-invalid" : ""}
                   placeholder="VD: 0909 123 456"
                   value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomerPhone(val);
+                    if (phoneError && isValidVietnamPhone(val)) {
+                      setPhoneError("");
+                      setPrintWarning("");
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const val = e.target.value;
+                    if (val.trim() && !isValidVietnamPhone(val)) {
+                      setPhoneError("Số điện thoại chưa đúng định dạng VN (VD: 0909 123 456).");
+                    } else {
+                      setPhoneError("");
+                    }
+                  }}
                 />
+                {phoneError && (
+                  <span className="bill-field-error">{phoneError}</span>
+                )}
               </div>
 
               <div className="bill-field full">
@@ -941,6 +980,24 @@ export default function PrintBillPage({ onBackToHome }) {
                   </div>
                 </>
               )}
+
+              <div className="tb-divider" />
+              <div className="tb-bank-section">
+                <div className="tb-center tb-bank-title">
+                  THÔNG TIN CHUYỂN KHOẢN
+                </div>
+                <div className="tb-center tb-bank-info">
+                  TPBank • 0156 2335 001
+                </div>
+                <div className="tb-center tb-bank-holder">
+                  NGUYEN THI THANH VAN
+                </div>
+                <img
+                  src="/qr-bank.png"
+                  alt="QR Chuyển khoản TPBank - NGUYEN THI THANH VAN"
+                  className="tb-bank-qr-img"
+                />
+              </div>
 
               <div className="tb-divider" />
               <div className="tb-center tb-footer">
