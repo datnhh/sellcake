@@ -72,6 +72,8 @@ export default function PrintBillPage({ onBackToHome }) {
 
   // Bản đồ số lượng theo product.id
   const [quantities, setQuantities] = useState({});
+  // Danh sách sản phẩm tự do (nhập tay tên, giá, số lượng)
+  const [customItems, setCustomItems] = useState([]);
 
   // Thông tin người nhận & tùy chọn đơn
   const [customerName, setCustomerName] = useState("");
@@ -130,13 +132,24 @@ export default function PrintBillPage({ onBackToHome }) {
   }, [products, searchQuery]);
 
   const selectedItems = useMemo(() => {
-    return products
+    const sheetSelected = products
       .map((p) => ({
         ...p,
         qty: quantities[p.id] || 0
       }))
       .filter((item) => item.qty > 0);
-  }, [products, quantities]);
+
+    const customSelected = customItems
+      .map((item) => ({
+        id: item.id,
+        name: item.name.trim(),
+        price: Math.max(0, parseInt(String(item.price).replace(/[^\d]/g, ""), 10) || 0),
+        qty: Math.max(0, parseInt(String(item.qty), 10) || 0)
+      }))
+      .filter((item) => item.name !== "" && item.qty > 0);
+
+    return [...sheetSelected, ...customSelected];
+  }, [products, quantities, customItems]);
 
   const totalQty = useMemo(
     () => selectedItems.reduce((sum, item) => sum + item.qty, 0),
@@ -179,13 +192,60 @@ export default function PrintBillPage({ onBackToHome }) {
     });
   };
 
+  const handleAddCustomItem = () => {
+    setPrintWarning("");
+    setCustomItems((prev) => [
+      ...prev,
+      {
+        id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: "",
+        price: "",
+        qty: 1
+      }
+    ]);
+  };
+
+  const handleUpdateCustomItem = (id, field, value) => {
+    setPrintWarning("");
+    setCustomItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        if (field === "price") {
+          return { ...item, price: value.replace(/[^\d]/g, "") };
+        }
+        if (field === "qty") {
+          const cleaned = String(value).replace(/[^\d]/g, "");
+          const parsed = cleaned ? Math.min(999, parseInt(cleaned, 10)) : 0;
+          return { ...item, qty: parsed };
+        }
+        return { ...item, [field]: value };
+      })
+    );
+  };
+
+  const handleStepCustomQty = (id, delta) => {
+    setPrintWarning("");
+    setCustomItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        return { ...item, qty: Math.max(1, Math.min(999, (item.qty || 0) + delta)) };
+      })
+    );
+  };
+
+  const handleRemoveCustomItem = (id) => {
+    setCustomItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const handleClearItems = () => {
     setQuantities({});
+    setCustomItems([]);
     setPrintWarning("");
   };
 
   const handleResetAll = () => {
     setQuantities({});
+    setCustomItems([]);
     setCustomerName("");
     setCustomerPhone("");
     setCustomerAddress("");
@@ -399,6 +459,102 @@ export default function PrintBillPage({ onBackToHome }) {
                 })}
               </div>
             )}
+
+            {/* Sản phẩm tự do (nhập tay ngoài Sheet) */}
+            <div className="bill-custom-section">
+              <div className="bill-custom-header">
+                <div>
+                  <h3>Sản phẩm tự do</h3>
+                  <p className="bill-card-sub">
+                    Nhập tên, đơn giá và số lượng cho món ngoài danh sách
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="bill-outline-btn"
+                  onClick={handleAddCustomItem}
+                >
+                  <Plus size={15} />
+                  <span>Thêm dòng</span>
+                </button>
+              </div>
+
+              {customItems.length > 0 && (
+                <div className="bill-custom-list">
+                  {customItems.map((item, idx) => {
+                    const parsedPrice = parseInt(String(item.price).replace(/[^\d]/g, ""), 10) || 0;
+                    const lineTotal = parsedPrice * (item.qty || 0);
+                    return (
+                      <div key={item.id} className="bill-custom-row">
+                        <input
+                          type="text"
+                          className="bill-custom-name"
+                          placeholder={`Tên sản phẩm #${idx + 1}...`}
+                          value={item.name}
+                          onChange={(e) =>
+                            handleUpdateCustomItem(item.id, "name", e.target.value)
+                          }
+                        />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          className="bill-custom-price"
+                          placeholder="Giá (VNĐ)"
+                          value={item.price}
+                          onChange={(e) =>
+                            handleUpdateCustomItem(item.id, "price", e.target.value)
+                          }
+                        />
+                        <div className="bill-qty-control">
+                          <button
+                            type="button"
+                            className="bill-qty-btn"
+                            onClick={() => handleStepCustomQty(item.id, -1)}
+                            disabled={(item.qty || 1) <= 1}
+                            aria-label="Giảm số lượng"
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            className="bill-qty-input"
+                            value={item.qty === 0 ? "" : item.qty}
+                            placeholder="1"
+                            onChange={(e) =>
+                              handleUpdateCustomItem(item.id, "qty", e.target.value)
+                            }
+                            aria-label="Số lượng sản phẩm tự do"
+                          />
+                          <button
+                            type="button"
+                            className="bill-qty-btn plus"
+                            onClick={() => handleStepCustomQty(item.id, 1)}
+                            aria-label="Tăng số lượng"
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="bill-custom-remove"
+                          onClick={() => handleRemoveCustomItem(item.id)}
+                          title="Xóa dòng này"
+                          aria-label="Xóa dòng sản phẩm tự do"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                        {lineTotal > 0 && (
+                          <div className="bill-custom-subtotal">
+                            Thành tiền: {formatBillMoney(lineTotal)}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Khối 2: Thông tin người nhận */}
@@ -526,49 +682,50 @@ export default function PrintBillPage({ onBackToHome }) {
           {/* TỜ BILL IN NHIỆT 57MM (Phần duy nhất xuất hiện khi in) */}
           <div className="thermal-bill-wrapper">
             <div className="thermal-bill-sheet" id="thermal-bill-sheet">
-              <div className="tb-center tb-shop-name">
-                {SHOP_CONFIG.shopName}
-              </div>
-              {SHOP_CONFIG.address && (
-                <div className="tb-center tb-shop-meta">{SHOP_CONFIG.address}</div>
-              )}
-              {SHOP_CONFIG.phone && (
-                <div className="tb-center tb-shop-meta">
-                  ĐT: {SHOP_CONFIG.phone}
+              <div className="tb-header-row">
+                <div className="tb-header-info">
+                  <div className="tb-shop-name">{SHOP_CONFIG.shopName}</div>
+                  {SHOP_CONFIG.phone && (
+                    <div className="tb-shop-meta">ĐT: {SHOP_CONFIG.phone}</div>
+                  )}
                 </div>
-              )}
+                <div className="tb-header-qr">
+                  <img
+                    src="/qr-facebook.svg"
+                    alt="QR Facebook Bếp bà Vưn"
+                    className="tb-qr-img"
+                  />
+                </div>
+              </div>
 
               <div className="tb-divider" />
 
               <div className="tb-center tb-title">HÓA ĐƠN BÁN HÀNG</div>
-              <div className="tb-meta-row">
-                <span>Mã: {billMeta.code}</span>
-              </div>
-              <div className="tb-meta-row">
-                <span>Ngày: {billMeta.createdAt}</span>
-              </div>
 
-              {hasCustomerInfo && (
-                <>
-                  <div className="tb-divider" />
-                  <div className="tb-section-title">THÔNG TIN NGƯỜI NHẬN</div>
-                  {customerName.trim() && (
-                    <div className="tb-customer-line">
-                      <strong>Tên:</strong> {customerName.trim()}
-                    </div>
-                  )}
-                  {customerPhone.trim() && (
-                    <div className="tb-customer-line">
-                      <strong>SĐT:</strong> {customerPhone.trim()}
-                    </div>
-                  )}
-                  {customerAddress.trim() && (
-                    <div className="tb-customer-line">
-                      <strong>Đ/C:</strong> {customerAddress.trim()}
-                    </div>
-                  )}
-                </>
-              )}
+              <div className="tb-order-info">
+                <div className="tb-info-line">
+                  <strong>Ngày:</strong> {billMeta.createdAt}
+                </div>
+                {hasCustomerInfo && (
+                  <>
+                    {customerName.trim() && (
+                      <div className="tb-info-line">
+                        <strong>Khách hàng:</strong> {customerName.trim()}
+                      </div>
+                    )}
+                    {customerPhone.trim() && (
+                      <div className="tb-info-line">
+                        <strong>SĐT:</strong> {customerPhone.trim()}
+                      </div>
+                    )}
+                    {customerAddress.trim() && (
+                      <div className="tb-info-line">
+                        <strong>Đ/C:</strong> {customerAddress.trim()}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
 
               <div className="tb-divider" />
 
