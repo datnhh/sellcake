@@ -982,6 +982,12 @@ export default function PrintBillPage({ onBackToHome }) {
               )}
 
               <div className="tb-divider" />
+              <div className="tb-center tb-footer">
+                Cảm ơn quý khách đã ủng hộ!
+              </div>
+              <div className="tb-center tb-footer-sub">Hẹn gặp lại quý khách</div>
+
+              <div className="tb-divider" />
               <div className="tb-bank-section">
                 <div className="tb-center tb-bank-title">
                   THÔNG TIN CHUYỂN KHOẢN
@@ -998,12 +1004,6 @@ export default function PrintBillPage({ onBackToHome }) {
                   className="tb-bank-qr-img"
                 />
               </div>
-
-              <div className="tb-divider" />
-              <div className="tb-center tb-footer">
-                Cảm ơn quý khách đã ủng hộ!
-              </div>
-              <div className="tb-center tb-footer-sub">Hẹn gặp lại quý khách</div>
             </div>
           </div>
         </aside>
