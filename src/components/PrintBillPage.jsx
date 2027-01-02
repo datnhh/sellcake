@@ -75,6 +75,13 @@ function isValidVietnamPhone(rawPhone) {
   return /^(0|\+?84)((3|5|7|8|9)\d{8}|2\d{9})$/.test(cleaned);
 }
 
+// Quy đổi số nghìn đồng nhập nhanh sang VNĐ (VD: "90" -> 90000)
+function parseThousandsToVnd(rawValue) {
+  const cleaned = String(rawValue || "").replace(/[^\d]/g, "");
+  if (!cleaned) return 0;
+  return Math.max(0, parseInt(cleaned, 10)) * 1000;
+}
+
 export default function PrintBillPage({ onBackToHome }) {
   const [products, setProducts] = useState(() => {
     try {
@@ -170,7 +177,7 @@ export default function PrintBillPage({ onBackToHome }) {
       .map((item) => ({
         id: item.id,
         name: item.name.trim(),
-        price: Math.max(0, parseInt(String(item.price).replace(/[^\d]/g, ""), 10) || 0),
+        price: parseThousandsToVnd(item.price),
         qty: Math.max(0, parseInt(String(item.qty), 10) || 0)
       }))
       .filter((item) => item.name !== "" && item.qty > 0);
@@ -188,8 +195,8 @@ export default function PrintBillPage({ onBackToHome }) {
     [selectedItems]
   );
 
-  const parsedShipping = Math.max(0, parseInt(String(shippingFee).replace(/[^\d]/g, ""), 10) || 0);
-  const parsedDiscount = Math.max(0, parseInt(String(discount).replace(/[^\d]/g, ""), 10) || 0);
+  const parsedShipping = parseThousandsToVnd(shippingFee);
+  const parsedDiscount = parseThousandsToVnd(discount);
   const grandTotal = Math.max(0, subtotal + parsedShipping - parsedDiscount);
 
   const handleStepQty = (productId, delta) => {
@@ -230,7 +237,7 @@ export default function PrintBillPage({ onBackToHome }) {
       prev.map((item) => {
         if (item.id !== id) return item;
         if (field === "price") {
-          return { ...item, price: value.replace(/[^\d]/g, "") };
+          return { ...item, price: value.replace(/[^\d]/g, "").slice(0, 6) };
         }
         if (field === "qty") {
           const cleaned = String(value).replace(/[^\d]/g, "");
@@ -605,7 +612,7 @@ export default function PrintBillPage({ onBackToHome }) {
               {customItems.length > 0 && (
                 <div className="bill-custom-list">
                   {customItems.map((item, idx) => {
-                    const parsedPrice = parseInt(String(item.price).replace(/[^\d]/g, ""), 10) || 0;
+                    const parsedPrice = parseThousandsToVnd(item.price);
                     const lineTotal = parsedPrice * (item.qty || 0);
                     return (
                       <div key={item.id} className="bill-custom-row">
@@ -618,16 +625,20 @@ export default function PrintBillPage({ onBackToHome }) {
                             handleUpdateCustomItem(item.id, "name", e.target.value)
                           }
                         />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          className="bill-custom-price"
-                          placeholder="Giá (VNĐ)"
-                          value={item.price}
-                          onChange={(e) =>
-                            handleUpdateCustomItem(item.id, "price", e.target.value)
-                          }
-                        />
+                        <div className="bill-money-input bill-custom-price-box">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            className="bill-money-field"
+                            placeholder="VD: 90"
+                            value={item.price}
+                            onChange={(e) =>
+                              handleUpdateCustomItem(item.id, "price", e.target.value)
+                            }
+                            aria-label="Đơn giá (nghìn đồng)"
+                          />
+                          <span className="bill-money-suffix">.000đ</span>
+                        </div>
                         <div className="bill-qty-control">
                           <button
                             type="button"
@@ -764,27 +775,39 @@ export default function PrintBillPage({ onBackToHome }) {
               </div>
 
               <div className="bill-field">
-                <label htmlFor="bill-shipping">Phí ship (VNĐ)</label>
-                <input
-                  id="bill-shipping"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={shippingFee}
-                  onChange={(e) => setShippingFee(e.target.value.replace(/[^\d]/g, ""))}
-                />
+                <label htmlFor="bill-shipping">Phí ship</label>
+                <div className="bill-money-input">
+                  <input
+                    id="bill-shipping"
+                    type="text"
+                    inputMode="numeric"
+                    className="bill-money-field"
+                    placeholder="0"
+                    value={shippingFee}
+                    onChange={(e) =>
+                      setShippingFee(e.target.value.replace(/[^\d]/g, "").slice(0, 6))
+                    }
+                  />
+                  <span className="bill-money-suffix">.000đ</span>
+                </div>
               </div>
 
               <div className="bill-field">
-                <label htmlFor="bill-discount">Giảm giá (VNĐ)</label>
-                <input
-                  id="bill-discount"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={discount}
-                  onChange={(e) => setDiscount(e.target.value.replace(/[^\d]/g, ""))}
-                />
+                <label htmlFor="bill-discount">Giảm giá</label>
+                <div className="bill-money-input">
+                  <input
+                    id="bill-discount"
+                    type="text"
+                    inputMode="numeric"
+                    className="bill-money-field"
+                    placeholder="0"
+                    value={discount}
+                    onChange={(e) =>
+                      setDiscount(e.target.value.replace(/[^\d]/g, "").slice(0, 6))
+                    }
+                  />
+                  <span className="bill-money-suffix">.000đ</span>
+                </div>
               </div>
 
               <div className="bill-field full">
