@@ -3686,17 +3686,17 @@ a {
 }
 
 /* ==========================================================================
-   CHẾ ĐỘ IN NHIỆT 57MM (@media print)
+   CHẾ ĐỘ IN NHIỆT 57MM (VÙNG ĐẦU IN 48MM - 203DPI)
    ========================================================================== */
 @page {
-  size: 57mm auto;
+  size: 48mm auto;
   margin: 0;
 }
 
 @media print {
   html,
   body {
-    width: 57mm !important;
+    width: 48mm !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
@@ -3740,10 +3740,10 @@ a {
   }
 
   .thermal-bill-sheet {
-    width: 57mm !important;
-    max-width: 57mm !important;
+    width: 48mm !important;
+    max-width: 48mm !important;
     margin: 0 !important;
-    padding: 2mm 2.5mm 4mm !important;
+    padding: 1.5mm 0.5mm 4mm !important;
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
