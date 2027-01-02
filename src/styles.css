@@ -2981,8 +2981,8 @@ a {
 }
 
 .bill-qty-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: #ffffff;
@@ -2991,6 +2991,7 @@ a {
   align-items: center;
   justify-content: center;
   transition: var(--transition);
+  touch-action: manipulation;
 }
 
 .bill-qty-btn:hover:not(:disabled) {
@@ -3016,7 +3017,7 @@ a {
 
 .bill-qty-input {
   width: 44px;
-  height: 32px;
+  height: 34px;
   text-align: center;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -3493,32 +3494,155 @@ a {
   }
 }
 
-@media (max-width: 900px) {
+/* Tablet & màn hình vừa (700px - 1080px): giữ bố cục 2 cột gọn gàng kiểu POS, dễ bấm cảm ứng */
+@media (max-width: 1080px) and (min-width: 700px) {
+  .bill-topbar-inner {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+
+  .bill-topbar-title h1 {
+    font-size: 16px;
+  }
+
+  .bill-icon-btn,
+  .bill-outline-btn {
+    padding: 7px 10px;
+    font-size: 12.5px;
+    touch-action: manipulation;
+  }
+
+  .bill-workspace {
+    margin-top: 14px;
+    padding: 0 14px;
+    grid-template-columns: minmax(0, 1fr) 264px;
+    gap: 14px;
+  }
+
+  .bill-editor-column {
+    gap: 14px;
+  }
+
+  .bill-card {
+    padding: 14px;
+  }
+
+  .bill-card-header {
+    margin-bottom: 10px;
+  }
+
+  .bill-card-header h2 {
+    font-size: 15.5px;
+  }
+
+  .bill-card-sub {
+    font-size: 12px;
+  }
+
+  .bill-search-box {
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+
+  .bill-product-list {
+    gap: 6px;
+  }
+
+  .bill-product-row {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .bill-product-name {
+    font-size: 13.5px;
+  }
+
+  .bill-product-price {
+    font-size: 12.5px;
+  }
+
+  .bill-qty-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .bill-qty-input {
+    width: 42px;
+    height: 36px;
+  }
+
+  .bill-custom-row {
+    grid-template-columns: 1fr auto auto;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .bill-custom-name {
+    grid-column: 1 / -1;
+  }
+
+  .bill-form-grid {
+    gap: 10px;
+  }
+
+  .bill-field input,
+  .bill-field textarea {
+    padding: 8px 10px;
+    font-size: 13.5px;
+  }
+
+  .bill-preview-column {
+    top: 62px;
+    gap: 12px;
+    max-height: calc(100vh - 72px);
+    overflow-y: auto;
+    padding-bottom: 8px;
+  }
+
+  .bill-preview-panel {
+    padding: 12px 14px;
+  }
+
+  .bill-preview-header h2 {
+    font-size: 15px;
+  }
+
+  .bill-print-btn {
+    padding: 11px 14px;
+    font-size: 14px;
+    touch-action: manipulation;
+  }
+
+  .thermal-bill-wrapper {
+    padding: 10px;
+  }
+}
+
+/* Điện thoại (< 700px): chuyển về 1 cột */
+@media (max-width: 699px) {
   .bill-workspace {
     grid-template-columns: 1fr;
+    padding: 0 12px;
+    margin-top: 14px;
+    gap: 16px;
   }
 
   .bill-preview-column {
     position: static;
-  }
-}
-
-@media (max-width: 560px) {
-  .bill-form-grid {
-    grid-template-columns: 1fr;
   }
 
   .bill-topbar-inner {
     padding: 10px 14px;
   }
 
-  .bill-workspace {
-    padding: 0 12px;
-    margin-top: 16px;
-  }
-
   .bill-card {
     padding: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .bill-form-grid {
+    grid-template-columns: 1fr;
   }
 }
 
