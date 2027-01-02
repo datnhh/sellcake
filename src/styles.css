@@ -3459,8 +3459,8 @@ a {
 }
 
 .tb-bank-qr-img {
-  width: 44mm;
-  height: 44mm;
+  width: 34mm;
+  height: 34mm;
   max-width: 100%;
   display: block;
   object-fit: contain;
